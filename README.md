@@ -1,4 +1,4 @@
-# ECO CITY – Green Action Map
+# ECO MAP – Green Action Map
 
 Ứng dụng bản đồ cộng đồng và hành động xanh cho Đà Lạt: báo cáo điểm rác, tham gia dọn rác, tích điểm và đổi quà.
 
