@@ -179,6 +179,8 @@ textarea.inp{min-height:96px;resize:vertical}
 .cam video{flex:1;min-height:0;width:100%;object-fit:cover;background:#000}
 .cam-top{position:absolute;top:calc(env(safe-area-inset-top) + 14px);left:14px;right:14px;display:flex;justify-content:space-between;align-items:center}
 .cam-top .ib{background:rgba(0,0,0,.5)}
+.cam-hz{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:99px;background:rgba(0,0,0,.55);color:#fff;font-weight:700;font-size:13.5px;border:1.5px solid rgba(255,255,255,.35)}
+.cam-hz.on{background:#B42318;border-color:#fff}
 .cam-bar{display:flex;justify-content:space-between;align-items:center;padding:22px 28px calc(26px + env(safe-area-inset-bottom));background:#000}
 .cam-bar .ib{background:rgba(255,255,255,.12);width:52px;height:52px}
 .shutter{width:78px;height:78px;border-radius:50%;background:var(--lime);box-shadow:0 0 0 5px #000,0 0 0 9px #fff}
@@ -1037,7 +1039,7 @@ function openReportDetail(id) {
   const doneJ = S.joins.find(j => j.ref === r.id && j.status === 'approved' && (j.beforeP || j.beforeI) && (j.afterP || j.afterI));
   const s = sheet(`${sheetHead(esc(r.addr || 'Điểm rác'), `Mã báo cáo ${esc(r.code || r.id)}`)}
 <div style="margin-top:14px;position:relative"><img class="hero-img" src="${esc(repImg(r))}" alt="Ảnh điểm rác" data-act="zoom">${r.demo ? '<span class="tag demo" style="position:absolute;top:12px;left:12px">DEMO · chưa xác minh thực địa</span>' : ''}</div>
-${r.hazard ? `<div class="hz-box" style="margin-top:12px">${ic('alert', 18)}<span><b>Rác nguy hiểm — không tự thu gom.</b> Giữ khoảng cách, không chạm tay. Ban quản trị đã được thông báo để chuyển cho người phụ trách.</span></div>` : ''}
+${r.hazard ? `<div class="hz-box" style="margin-top:12px">${ic('alert', 18)}<span><b>Rác nguy hiểm — không tự thu gom.</b>${hazText(r) ? ` Loại: ${esc(hazText(r))}.` : ''} Giữ khoảng cách, không chạm tay. Ban quản trị đã được thông báo để chuyển cho người phụ trách.</span></div>` : ''}
 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">${statusTag(r.status)}${typeTag(r.type)}<span class="tag">Mức độ: ${esc((LEVELS[r.level] || LEVELS.mid).vi)}</span></div>
 ${doneJ ? (() => { const p = joinPhotos(doneJ, r); return `<h3 style="font-size:16px;margin-top:16px">Trước & sau khi dọn</h3><div style="margin-top:8px">${baHTML(p.b, p.a)}</div>${doneJ.uid === me.id ? `<button class="btn ghost w" style="margin-top:10px" data-act="shareach" data-id="${esc(doneJ.id)}">${ic('share', 18)} Tạo ảnh thành tích</button>` : ''}`; })() : ''}
 <dl class="kv"><dt>Địa chỉ</dt><dd>${esc(r.addr || '—')}</dd><dt>Tọa độ</dt><dd>${(+r.lat).toFixed(5)}, ${(+r.lng).toFixed(5)}</dd><dt>Khu vực</dt><dd>${esc(zoneName(r.zone || zoneOf(r)))}</dd>
@@ -1052,12 +1054,20 @@ ${me.admin ? `<p class="note" style="margin-top:16px">Quản trị nhanh</p><div
 }
 
 /* ---------- report flow ---------- */
+const HAZ_KINDS = [['needle', 'Kim tiêm, vật sắc nhọn'], ['glass', 'Thủy tinh vỡ'], ['chem', 'Hóa chất, sơn, dầu'], ['battery', 'Pin, ắc quy'], ['medical', 'Rác y tế'], ['other', 'Vật nguy hiểm khác']];
+const hazText = r => (r.hazardKinds || []).map(k => (HAZ_KINDS.find(h => h[0] === k) || [])[1]).filter(Boolean).join(', ');
+function hazardPicker() {
+  const kinds = R.hazardKinds || [];
+  return `<button class="opt hz${R.hazard ? ' on' : ''}" style="width:100%;margin-top:14px" data-act="rp-hazard" aria-pressed="${R.hazard ? 'true' : 'false'}"><i style="background:#FBD5D5;color:#B42318">${ic('alert', 18)}</i><span style="flex:1">Ảnh có rác nguy hiểm?<small style="display:block;font-weight:500;color:#4d6b60;font-size:12px">Kim tiêm, thủy tinh vỡ, hóa chất, pin, rác y tế…</small></span><span class="tag" style="${R.hazard ? 'background:#B42318;color:#fff' : ''}">${R.hazard ? 'Có' : 'Chạm nếu có'}</span></button>
+${R.hazard ? `<div class="chips" style="flex-wrap:wrap;margin-top:10px">${HAZ_KINDS.map(([k, l]) => `<button class="chip${kinds.includes(k) ? ' on' : ''}" data-act="rp-hk" data-v="${k}" style="${kinds.includes(k) ? 'background:#B42318;border-color:#B42318;color:#fff' : ''}">${l}</button>`).join('')}</div>
+<div class="hz-box">${ic('alert', 18)}<span><b>Không tự thu gom.</b> Giữ khoảng cách, không chạm tay và báo cho người lớn hoặc nhà trường. Báo cáo sẽ được chuyển cho người phụ trách xử lý.</span></div>` : ''}`;
+}
 let R = null;
 function openReport(at) {
   if (!me.id) { toast('Bạn cần đăng nhập để báo cáo.'); return mode === 'local' ? authSheet('login') : undefined; }
   const m = meMember(); if (!m) { showWelcome(); return; }
   if (m.blocked) return toast('Tài khoản của bạn đang bị tạm khóa báo cáo.');
-  R = { step: 1, file: null, preview: '', lat: at ? at.lat : null, lng: at ? at.lng : null, addr: '', src: at ? 'map' : '', type: '', level: '', desc: '' };
+  R = { step: 1, file: null, preview: '', lat: at ? at.lat : null, lng: at ? at.lng : null, addr: '', src: at ? 'map' : '', type: '', level: '', desc: '', hazard: false, hazardKinds: [] };
   drawReport();
 }
 function drawReport() {
@@ -1066,7 +1076,7 @@ function drawReport() {
   let body = '';
   if (step === 1) body = `<button class="drop" style="width:100%" data-act="rp-cam">${R.preview ? `<img src="${esc(R.preview)}" alt="Ảnh vừa chụp">` : `<span style="color:var(--forest)">${ic('camera', 44, 1.6)}</span><b style="color:var(--ink)">Mở camera để chụp tại chỗ</b><span style="font-size:13px;padding:0 16px">Chỉ chấp nhận ảnh chụp trực tiếp tại điểm rác. Không tải ảnh cũ hay ảnh từ thư viện.</span>`}</button>
 <input type="file" id="rp-file" accept="image/*" capture="environment" class="hide">
-${R.preview ? `<p class="note">${ic('check', 14)} Chụp lúc ${fmtDateS(R.shotAt)}${R.shotPos ? ` · ${R.shotPos.lat.toFixed(5)}, ${R.shotPos.lng.toFixed(5)}` : ''}</p><button class="btn ghost w" style="margin-top:10px" data-act="rp-cam">${ic('camera', 18)} Chụp lại</button>` : ''}`;
+${R.preview ? `<p class="note">${ic('check', 14)} Chụp lúc ${fmtDateS(R.shotAt)}${R.shotPos ? ` · ${R.shotPos.lat.toFixed(5)}, ${R.shotPos.lng.toFixed(5)}` : ''}</p><button class="btn ghost w" style="margin-top:10px" data-act="rp-cam">${ic('camera', 18)} Chụp lại</button>${hazardPicker()}` : ''}`;
   if (step === 2) body = `<div class="grid2"><button class="btn${R.src === 'gps' ? ' dark' : ' ghost'}" data-act="rp-gps">${ic('locate', 18)} GPS tự động</button><button class="btn${R.src === 'map' ? ' dark' : ' ghost'}" data-act="rp-pick">${ic('pin', 18)} Chọn trên bản đồ</button></div>
 <div class="minimap" id="rp-map"><div class="center-pin"><div class="pin big" style="--c:#E5484D;transform:rotate(-45deg)"><i></i></div></div></div>
 <p class="note">Kéo bản đồ để đặt ghim đúng điểm rác. ${R.lat ? `Tọa độ: <b>${R.lat.toFixed(5)}, ${R.lng.toFixed(5)}</b>` : ''}</p>
@@ -1076,10 +1086,9 @@ ${R.preview ? `<p class="note">${ic('check', 14)} Chụp lúc ${fmtDateS(R.shotA
   if (step === 3) body = `<div class="opts">${Object.entries(TYPES).map(([k, t]) => `<button class="opt${R.type === k ? ' on' : ''}" data-act="rp-type" data-v="${k}"><i style="background:${t.c}">${ic(t.i, 18)}</i>${t.vi}</button>`).join('')}</div>`;
   if (step === 4) body = `<div class="seg">${Object.entries(LEVELS).map(([k, l]) => `<button class="${R.level === k ? 'on' : ''}" data-act="rp-level" data-v="${k}">${l.vi}<small>${l.s}</small></button>`).join('')}</div>
 <p class="note" style="margin-top:14px">Mức “Cao”: khối lượng lớn, gần nguồn nước, chắn lối đi hoặc có mùi/nguy cơ sức khỏe.</p>
-<button class="opt hz${R.hazard ? ' on' : ''}" style="width:100%;margin-top:14px" data-act="rp-hazard" aria-pressed="${R.hazard ? 'true' : 'false'}"><i style="background:#FBD5D5;color:#B42318">${ic('alert', 18)}</i><span style="flex:1">Có vật nguy hiểm<small style="display:block;font-weight:500;color:#4d6b60;font-size:12px">Kim tiêm, thủy tinh vỡ, hóa chất, pin, rác y tế…</small></span><span class="tag" style="${R.hazard ? 'background:#B42318;color:#fff' : ''}">${R.hazard ? 'Đã đánh dấu' : 'Chạm để đánh dấu'}</span></button>
-${R.hazard ? `<div class="hz-box">${ic('alert', 18)}<span><b>Không tự thu gom.</b> Giữ khoảng cách, không chạm tay và báo cho người lớn hoặc nhà trường. Báo cáo sẽ được chuyển cho người phụ trách xử lý.</span></div>` : ''}`;
+${hazardPicker()}`;
   if (step === 5) body = `<label class="fld" style="margin-top:0"><span>Mô tả thêm</span><textarea class="inp" id="rp-desc" maxlength="500" placeholder="Rác gì, khoảng bao nhiêu, có cản trở gì không…">${esc(R.desc)}</textarea></label>
-<div class="item" style="margin-top:14px;cursor:default"><img src="${esc(R.preview)}" alt=""><div><div class="t">${esc(R.addr || nearPlace(R))}</div><div class="s">${esc(TYPES[R.type].vi)} · Mức ${esc(LEVELS[R.level].vi)}${R.hazard ? ' · <b style="color:#B42318">Có vật nguy hiểm</b>' : ''}</div><div class="s">${R.lat.toFixed(5)}, ${R.lng.toFixed(5)}</div></div></div>
+<div class="item" style="margin-top:14px;cursor:default"><img src="${esc(R.preview)}" alt=""><div><div class="t">${esc(R.addr || nearPlace(R))}</div><div class="s">${esc(TYPES[R.type].vi)} · Mức ${esc(LEVELS[R.level].vi)}${R.hazard ? ` · <b style="color:#B42318">Có vật nguy hiểm${(R.hazardKinds || []).length ? ': ' + esc(hazText(R)) : ''}</b>` : ''}</div><div class="s">${R.lat.toFixed(5)}, ${R.lng.toFixed(5)}</div></div></div>
 <p class="note">Báo cáo được quản trị viên xác minh trước khi hiển thị là “Đã xác minh”. Báo cáo hợp lệ: +${S.cfg.report} điểm xanh.</p>`;
   const can = step === 1 ? !!R.file : step === 2 ? R.lat != null : step === 3 ? !!R.type : step === 4 ? !!R.level : true;
   const s = sheet(`${sheetHead('Báo cáo điểm rác', `Bước ${step}/5 · ${titles[step]}`)}<div class="steps">${dots}</div>${body}
@@ -1118,6 +1127,7 @@ function stampPhoto(src, w, h) {
   g.fillStyle = 'rgba(9,47,37,.75)'; g.fillRect(0, c.height - u * 2.3, c.width, u * 2.3);
   g.fillStyle = '#B8E64B'; g.font = `700 ${u * 0.72}px sans-serif`; g.fillText('ECO CITY · Ảnh chụp trực tiếp', u * 0.6, c.height - u * 1.3);
   g.fillStyle = '#fff'; g.font = `500 ${u * 0.6}px sans-serif`; g.fillText(fmtDateS(ts) + (pos ? ` · ${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}` : ' · chưa có GPS'), u * 0.6, c.height - u * 0.5);
+  if (R && R.hazard) { g.fillStyle = 'rgba(180,35,24,.88)'; g.fillRect(0, 0, c.width, u * 1.9); g.fillStyle = '#fff'; g.font = `800 ${u * 0.7}px sans-serif`; g.fillText('CẢNH BÁO: RÁC NGUY HIỂM – KHÔNG TỰ THU GOM', u * 0.6, u * 1.2); }
   return new Promise((res, rej) => c.toBlob(b => b ? res({ blob: b, url: c.toDataURL('image/jpeg', .72), ts, pos }) : rej(new Error('Không xử lý được ảnh')), 'image/jpeg', .85));
 }
 function setShot(r, mode) {
@@ -1134,7 +1144,7 @@ async function openCamera() {
   getGPS().catch(() => { });
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return fallbackCapture('Trình duyệt không mở được camera trong trang');
   const d = document.createElement('div'); d.className = 'cam'; d.id = 'cam';
-  d.innerHTML = `<video id="cam-v" playsinline autoplay muted></video><div class="cam-top"><button class="ib" data-act="cam-close" aria-label="Đóng camera">${ic('x', 22)}</button><span class="tag" style="background:rgba(0,0,0,.5)">${ic('pin', 13)} Chụp tại điểm rác</span></div>
+  d.innerHTML = `<video id="cam-v" playsinline autoplay muted></video><div class="cam-top"><button class="ib" data-act="cam-close" aria-label="Đóng camera">${ic('x', 22)}</button><button class="cam-hz${R && R.hazard ? ' on' : ''}" id="cam-hz" data-act="cam-hz" aria-pressed="${R && R.hazard ? 'true' : 'false'}">${ic('alert', 16)}<span>${R && R.hazard ? ' Rác nguy hiểm: CÓ' : ' Rác nguy hiểm?'}</span></button></div>
 <div class="cam-bar"><span style="width:52px"></span><button class="shutter" data-act="cam-shot" aria-label="Chụp ảnh"></button><button class="ib" data-act="cam-flip" aria-label="Đổi camera">${ic('recycle', 22)}</button></div>`;
   $('#app').appendChild(d);
   try { await startStream(); }
@@ -1165,7 +1175,7 @@ async function sendReport() {
   const id = newId(); let rec;
   const ok = await guard(async () => {
     const ph = await storePhoto(R.file);
-    rec = { code, shotAt: R.shotAt, shot: R.shot, lat: +R.lat.toFixed(6), lng: +R.lng.toFixed(6), addr: R.addr.trim() || nearPlace(R), zone: zoneOf(R), type: R.type, level: R.level, desc: R.desc.trim(), hazard: !!R.hazard, ...ph, status: 'pending', uid: me.id, ts: now(), upd: now() };
+    rec = { code, shotAt: R.shotAt, shot: R.shot, lat: +R.lat.toFixed(6), lng: +R.lng.toFixed(6), addr: R.addr.trim() || nearPlace(R), zone: zoneOf(R), type: R.type, level: R.level, desc: R.desc.trim(), hazard: !!R.hazard, hazardKinds: R.hazard ? (R.hazardKinds || []).slice(0, 6) : [], ...ph, status: 'pending', uid: me.id, ts: now(), upd: now() };
     await put('reports', id, rec);
   });
   if (!ok) { b.disabled = false; b.textContent = 'Gửi lại'; return; }
@@ -1564,7 +1574,7 @@ SCREENS.admin = () => {
   if (aTab === 'reports') {
     const list = S.reports.filter(r => aSt === 'all' || (aSt === 'hazard' ? r.hazard && r.status !== 'resolved' && r.status !== 'rejected' : r.status === aSt)).sort((a, b) => (b.hazard ? 1 : 0) - (a.hazard ? 1 : 0) || b.ts - a.ts);
     body = `<div class="chips">${[['hazard', 'Nguy hiểm'], ['pending', 'Chờ xác minh'], ['verified', 'Đã xác minh'], ['progress', 'Đang xử lý'], ['resolved', 'Đã xử lý'], ['rejected', 'Không hợp lệ'], ['all', 'Tất cả']].map(([k, l]) => `<button class="chip${aSt === k ? ' on' : ''}" data-act="ast" data-v="${k}" ${k === 'hazard' ? 'style="border-color:#E5484D"' : ''}>${l} ${k === 'all' ? S.reports.length : k === 'hazard' ? S.reports.filter(r => r.hazard && r.status !== 'resolved' && r.status !== 'rejected').length : S.reports.filter(r => r.status === k).length}</button>`).join('')}</div>
-<div style="margin-top:12px">${list.length ? list.slice(0, 60).map(r => `<div class="adm-row"><div class="row" style="align-items:flex-start"><img class="thumb" style="width:84px;height:84px;cursor:zoom-in" src="${esc(repImg(r))}" alt="Ảnh báo cáo" data-act="zoom"><div style="flex:1"><div style="display:flex;gap:6px;flex-wrap:wrap">${r.hazard ? `<span class="tag" style="background:#E5484D;color:#fff">${ic('alert', 12)} Nguy hiểm</span>` : ''}${statusTag(r.status)}${typeTag(r.type)}${demoTag(r)}</div><b style="display:block;margin-top:6px;font-size:14.5px;line-height:1.3">${esc(r.addr)}</b><div class="mute" style="font-size:12px;margin-top:3px">${esc(r.code || '')} · ${esc(nickOf(r.uid))} · ${fmtDate(r.ts)} · Mức ${esc((LEVELS[r.level] || LEVELS.mid).vi)}</div>${r.shotAt ? `<div style="font-size:12px;margin-top:3px;color:var(--lime)">${ic('camera', 13)} Ảnh chụp trực tiếp lúc ${fmtDateS(r.shotAt)} (trước khi gửi ${Math.max(0, Math.round((r.ts - r.shotAt) / 60000))} phút)</div>` : ''}${r.desc ? `<p style="font-size:13px;margin-top:6px">${esc(r.desc)}</p>` : ''}</div></div>
+<div style="margin-top:12px">${list.length ? list.slice(0, 60).map(r => `<div class="adm-row"><div class="row" style="align-items:flex-start"><img class="thumb" style="width:84px;height:84px;cursor:zoom-in" src="${esc(repImg(r))}" alt="Ảnh báo cáo" data-act="zoom"><div style="flex:1"><div style="display:flex;gap:6px;flex-wrap:wrap">${r.hazard ? `<span class="tag" style="background:#E5484D;color:#fff">${ic('alert', 12)} Nguy hiểm${hazText(r) ? ': ' + esc(hazText(r)) : ''}</span>` : ''}${statusTag(r.status)}${typeTag(r.type)}${demoTag(r)}</div><b style="display:block;margin-top:6px;font-size:14.5px;line-height:1.3">${esc(r.addr)}</b><div class="mute" style="font-size:12px;margin-top:3px">${esc(r.code || '')} · ${esc(nickOf(r.uid))} · ${fmtDate(r.ts)} · Mức ${esc((LEVELS[r.level] || LEVELS.mid).vi)}</div>${r.shotAt ? `<div style="font-size:12px;margin-top:3px;color:var(--lime)">${ic('camera', 13)} Ảnh chụp trực tiếp lúc ${fmtDateS(r.shotAt)} (trước khi gửi ${Math.max(0, Math.round((r.ts - r.shotAt) / 60000))} phút)</div>` : ''}${r.desc ? `<p style="font-size:13px;margin-top:6px">${esc(r.desc)}</p>` : ''}</div></div>
 <p style="font-size:12.5px;margin-top:8px">${gLink(gView(r.lat, r.lng), 'Kiểm tra vị trí trên Google Maps')}</p><div class="acts">${r.status === 'pending' ? `<button class="btn sm" data-act="verify" data-id="${esc(r.id)}">${ic('check', 16)} Xác minh (+${S.cfg.report})</button><button class="btn sm red" data-act="setst" data-id="${esc(r.id)}" data-v="rejected">Từ chối</button>` : Object.keys(STATUS).filter(k => k !== r.status && k !== 'pending').map(k => `<button class="btn ghost sm" data-act="${k === 'verified' ? 'verify' : 'setst'}" data-id="${esc(r.id)}" data-v="${k}">${STATUS[k].vi}</button>`).join('')}<button class="btn ghost sm" data-act="rep" data-id="${esc(r.id)}">Chi tiết</button><button class="btn ghost sm" data-act="delrep" data-id="${esc(r.id)}" aria-label="Xóa">${ic('trash', 16)}</button></div></div>`).join('') : '<div class="empty">Không có báo cáo nào ở trạng thái này.</div>'}</div>`;
   }
   if (aTab === 'proofs') {
@@ -1668,7 +1678,9 @@ document.addEventListener('click', async e => {
     'rp-pick': () => { R.src = 'map'; toast('Kéo bản đồ để ghim đúng vị trí'); },
     'rp-type': () => { R.type = v; drawReport(); },
     'rp-level': () => { R.level = v; drawReport(); },
-    'rp-hazard': () => { R.hazard = !R.hazard; if (R.hazard) R.level = 'high'; drawReport(); },
+    'rp-hazard': () => { R.hazard = !R.hazard; if (R.hazard) R.level = 'high'; else R.hazardKinds = []; drawReport(); },
+    'rp-hk': () => { const k = R.hazardKinds || (R.hazardKinds = []); const i = k.indexOf(v); i < 0 ? k.push(v) : k.splice(i, 1); R.hazard = true; R.level = 'high'; drawReport(); },
+    'cam-hz': () => { R.hazard = !R.hazard; if (R.hazard) R.level = 'high'; else R.hazardKinds = []; const b = $('#cam-hz'); if (b) { b.classList.toggle('on', R.hazard); b.setAttribute('aria-pressed', R.hazard); b.lastChild.textContent = R.hazard ? ' Rác nguy hiểm: CÓ' : ' Rác nguy hiểm?'; } },
     'rp-gores': () => { const box = $('#rp-res'), r = (box._r || [])[+el.dataset.i]; if (r) { const s = $('#ov .sheet'); s._mm.setView([r.lat, r.lng], 17); R.addr = r.n; $('#rp-addr').value = r.n; box.innerHTML = ''; } },
     'rp-send': () => sendReport(),
     join: () => joinTask(id),
