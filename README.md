@@ -30,6 +30,13 @@ Sau đó mở http://localhost:8000. (Không mở trực tiếp bằng file:// v
 
 Trên GitHub Pages, bản đồ OpenStreetMap thật, GPS và tìm địa chỉ đều hoạt động.
 
+## Tính năng đợt 1 (mới)
+
+- **Vườn xanh:** mỗi tài khoản có một cây ảo lớn theo tổng điểm tích lũy (Mầm non 0 → Cây con 100 → Cây trưởng thành 300 → Rừng xanh 1.000). Mở khóa Thông Đà Lạt, Cẩm tú cầu (150), Mai anh đào (400). Đổi quà không làm cây nhỏ lại; 7 ngày không hoạt động cây hơi héo.
+- **Trước & sau:** thanh trượt so sánh ảnh trước/sau khi dọn; tạo ảnh thành tích (logo, số kg, mã QR) để chia sẻ Facebook/Zalo.
+- **Tác động xanh cá nhân:** kg rác, số chai nhựa, điểm rác đã dọn, báo cáo được xác minh, biểu đồ theo tháng (chỉ tính hoạt động đã xác nhận).
+- **Cảnh báo rác nguy hiểm:** đánh dấu kim tiêm, thủy tinh vỡ, hóa chất, pin, rác y tế; điểm hiện cảnh báo trên bản đồ, tình nguyện viên không nhận được nhiệm vụ (máy chủ chặn), quản trị viên có bộ lọc "Nguy hiểm".
+
 ## Dữ liệu dùng chung (Supabase)
 
 Khi mở bằng link GitHub Pages hoặc Google Sites, app lưu dữ liệu chung trên Supabase (dự án `eco-city`, vùng Singapore):
