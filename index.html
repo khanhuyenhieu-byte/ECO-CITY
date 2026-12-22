@@ -346,6 +346,7 @@ const TYPES = {
   bulky: { vi: 'Rác cồng kềnh', c: '#F2D75C', i: 'box' },
   construction: { vi: 'Rác xây dựng', c: '#E9B98B', i: 'build' },
   water: { vi: 'Ô nhiễm nguồn nước', c: '#9CCBFF', i: 'drop' },
+  hazardous: { vi: 'Rác nguy hiểm', c: '#F6B1B1', i: 'alert' },
   other: { vi: 'Loại khác', c: '#CFD8D3', i: 'flag' }
 };
 const LEVELS = { low: { vi: 'Thấp', s: 'Ít, dễ xử lý', p: 1 }, mid: { vi: 'Trung bình', s: 'Cần vài người', p: 2 }, high: { vi: 'Cao', s: 'Ưu tiên gấp', p: 3 } };
@@ -1083,7 +1084,7 @@ ${R.preview ? `<p class="note">${ic('check', 14)} Chụp lúc ${fmtDateS(R.shotA
 <label class="fld"><span>Địa chỉ / mô tả vị trí</span><input class="inp" id="rp-addr" value="${esc(R.addr)}" placeholder="VD: Bờ hồ Xuân Hương, đoạn gần Thủy Tạ"></label>
 <p class="note">Có thể dán <b>link Google Maps</b> hoặc <b>tọa độ</b> (VD: 11.94180, 108.44300) để ghim chính xác.${R.lat != null ? ` · ${gLink(gView(R.lat, R.lng), 'Kiểm tra trên Google Maps')}` : ''}</p>
 <div id="rp-res"></div>`;
-  if (step === 3) body = `<div class="opts">${Object.entries(TYPES).map(([k, t]) => `<button class="opt${R.type === k ? ' on' : ''}" data-act="rp-type" data-v="${k}"><i style="background:${t.c}">${ic(t.i, 18)}</i>${t.vi}</button>`).join('')}</div>`;
+  if (step === 3) body = `<div class="opts">${Object.entries(TYPES).map(([k, t]) => `<button class="opt${R.type === k ? ' on' : ''}" data-act="rp-type" data-v="${k}"><i style="background:${t.c}">${ic(t.i, 18)}</i>${t.vi}</button>`).join('')}</div>${R.type === 'hazardous' || R.hazard ? `<div class="hz-box">${ic('alert', 18)}<span><b>Rác nguy hiểm:</b> không tự thu gom, giữ khoảng cách. Báo cáo sẽ được chuyển cho người phụ trách. ${R.type === 'hazardous' ? 'Ở bước tiếp theo bạn có thể chọn cụ thể loại vật nguy hiểm.' : ''}</span></div>` : ''}`;
   if (step === 4) body = `<div class="seg">${Object.entries(LEVELS).map(([k, l]) => `<button class="${R.level === k ? 'on' : ''}" data-act="rp-level" data-v="${k}">${l.vi}<small>${l.s}</small></button>`).join('')}</div>
 <p class="note" style="margin-top:14px">Mức “Cao”: khối lượng lớn, gần nguồn nước, chắn lối đi hoặc có mùi/nguy cơ sức khỏe.</p>
 ${hazardPicker()}`;
@@ -1676,7 +1677,7 @@ document.addEventListener('click', async e => {
     shareach: () => shareAchievement(id),
     'rp-gps': () => doGps($('#ov .sheet')),
     'rp-pick': () => { R.src = 'map'; toast('Kéo bản đồ để ghim đúng vị trí'); },
-    'rp-type': () => { R.type = v; drawReport(); },
+    'rp-type': () => { R.type = v; if (v === 'hazardous') { R.hazard = true; R.level = 'high'; } drawReport(); },
     'rp-level': () => { R.level = v; drawReport(); },
     'rp-hazard': () => { R.hazard = !R.hazard; if (R.hazard) R.level = 'high'; else R.hazardKinds = []; drawReport(); },
     'rp-hk': () => { const k = R.hazardKinds || (R.hazardKinds = []); const i = k.indexOf(v); i < 0 ? k.push(v) : k.splice(i, 1); R.hazard = true; R.level = 'high'; drawReport(); },
