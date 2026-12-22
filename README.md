@@ -34,7 +34,8 @@ Trên GitHub Pages, bản đồ OpenStreetMap thật, GPS và tìm địa chỉ 
 
 Khi mở bằng link GitHub Pages hoặc Google Sites, app lưu dữ liệu chung trên Supabase (dự án `eco-city`, vùng Singapore):
 - Mọi báo cáo, ảnh, điểm, đổi quà từ mọi máy đều về một nơi; trang Thống kê và Quản trị là số liệu thật.
-- Học sinh không cần mật khẩu: tạo hồ sơ là dùng. Muốn dùng trên máy khác: Cá nhân → Lấy mã chuyển máy.
+- Người dùng đăng ký bằng tên đăng nhập + mật khẩu (GET STARTED) và đăng nhập lại trên mọi máy. Có lựa chọn "Dùng thử không cần tài khoản"; hồ sơ dùng thử chuyển máy bằng mã chuyển máy hoặc đặt mật khẩu sau trong Cá nhân.
+- Mật khẩu được mã hóa (bcrypt) trên máy chủ; nhập sai nhiều lần sẽ bị khóa tạm.
 - Quản trị viên: Cá nhân → Nhập mã quản trị. Quản trị viên có thể cấp quyền cho giáo viên khác ở Quản trị → Tài khoản.
 - Máy chủ tự kiểm tra quyền: học sinh không tự cộng điểm, không tự duyệt báo cáo; đổi quà được kiểm tra điểm và số lượng ngay trên máy chủ; địa chỉ giao hàng chỉ chủ đơn và quản trị viên xem được.
 - Gói miễn phí của Supabase tạm dừng dự án nếu cả tuần không có hoạt động — vào trang quản lý Supabase để mở lại nếu cần.

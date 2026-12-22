@@ -304,7 +304,8 @@ const P = {
   bag: 'M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2',
   flame: 'M12 21a6 6 0 0 0 6-6c0-4-3-6-3-10-2 1-4 3-4 6-1-1-2-2-2-3-2 2-3 4-3 7a6 6 0 0 0 6 6z',
   calendar: 'M4 6h16v15H4zM4 10h16M8 3v4M16 3v4',
-  sparkle: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z'
+  sparkle: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
+  eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'
 };
 const ic = (n, s = 22, w = 2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n] || P.leaf}"/></svg>`;
 
@@ -428,14 +429,16 @@ const initials = s => String(s || '?').trim().split(/\s+/).slice(-2).map(w => w[
 
 /* ---------- Supabase (shared database for the GitHub / Google Sites version) ---------- */
 const SUPA = { url: 'https://cwyevyemczijyuiexeap.supabase.co', key: 'sb_publishable_rZ-qj0153MDPgoPw61cFrg_A0iXFnA1' };
-let sb = null, supaToken = null, lastSync = null, syncing = false;
+let sb = null, supaToken = null, lastSync = null, syncing = false, myLogin = null;
 const SUPA_ERR = {
   not_member: 'Phiên làm việc đã hết. Mở lại ứng dụng hoặc nhập mã chuyển máy.', forbidden: 'Bạn không có quyền thực hiện thao tác này.',
   blocked: 'Tài khoản đang bị tạm khóa.', not_enough_points: 'Không đủ điểm để đổi quà này.', out_of_stock: 'Quà này đã hết.',
   no_gift: 'Quà không còn trong danh mục.', no_address: 'Thiếu thông tin giao hàng.', bad_location: 'Thiếu vị trí điểm rác.',
   no_target: 'Nhiệm vụ không còn tồn tại.', bad_kg: 'Khối lượng không hợp lệ.', bad_nick: 'Tên hiển thị cần 2–40 ký tự.',
   bad_code: 'Mã không đúng hoặc đã hết hạn.', too_large: 'Dữ liệu quá lớn.', not_found: 'Không tìm thấy dữ liệu.',
-  cannot_remove_own_admin: 'Không thể tự gỡ quyền quản trị của chính mình.'
+  cannot_remove_own_admin: 'Không thể tự gỡ quyền quản trị của chính mình.',
+  bad_username: 'Tên đăng nhập 3–24 ký tự: chữ thường không dấu, số, dấu chấm hoặc gạch dưới.', weak_password: 'Mật khẩu cần ít nhất 8 ký tự, có cả chữ và số.',
+  username_taken: 'Tên đăng nhập này đã có người dùng.', bad_login: 'Tên đăng nhập hoặc mật khẩu không đúng.', locked: 'Nhập sai nhiều lần — tài khoản tạm khóa vài phút, hãy thử lại sau.'
 };
 function supaErr(e) { const raw = String(e && (e.message || e.code) || e || ''); const k = Object.keys(SUPA_ERR).find(x => raw.includes(x)); const er = new Error(k ? SUPA_ERR[k] : (/fetch|network|Failed/i.test(raw) ? 'Mất kết nối mạng — thử lại sau.' : 'Lỗi máy chủ: ' + raw)); er.code = k || 'server'; return er; }
 async function rpc(fn, args) { const { data, error } = await sb.rpc(fn, args); if (error) throw supaErr(error); return data; }
@@ -465,7 +468,7 @@ async function bootSupa() {
   me.canWrite = true;
   await syncSupa(true);
   if (supaToken) {
-    try { const r = await rpc('eco_me', { p_token: supaToken }); if (r && r.id) { me.id = r.id; me.admin = (r.data || {}).perm === 'admin'; } else { supaToken = null; ls.set('ecocity.supa.token', null); } }
+    try { const r = await rpc('eco_me', { p_token: supaToken }); if (r && r.id) { me.id = r.id; me.admin = (r.data || {}).perm === 'admin'; myLogin = r.username || null; } else { supaToken = null; ls.set('ecocity.supa.token', null); } }
     catch (e) { const id = ls.get('ecocity.supa.id', null); if (id) me.id = id; }
   }
   loaded = true;
@@ -497,6 +500,42 @@ function recoverSheet() {
     try { const r = await rpc('eco_recover', { p_code: s.querySelector('#rc-code').value }); supaToken = r.token; me.id = r.id; ls.set('ecocity.supa.token', r.token); ls.set('ecocity.supa.id', r.id); await syncSupa(); closeSheet(); hideWelcome(); toast('Chào mừng trở lại, ' + (meMember() || {}).nick + '!'); go('home'); }
     catch (er) { s.querySelector('#rc-e').textContent = er.message; b.disabled = false; }
   };
+}
+function loginSheet() {
+  const s = sheet(`${sheetHead('Đăng nhập', 'Dành cho tài khoản đã đặt tên đăng nhập và mật khẩu (ví dụ quản trị viên).')}
+<form id="lg-f" novalidate><label class="fld"><span>Tên đăng nhập</span><input class="inp" id="lg-u" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="24"></label>
+${pwField('lg-p', 'Mật khẩu', 'current-password')}
+<p id="lg-e" class="note" style="color:#b42318;font-weight:600;min-height:1em"></p><button class="btn dark w" style="margin-top:8px">Đăng nhập ${ic('arrow', 18)}</button></form>
+<p class="note" style="text-align:center;margin-top:14px">Chưa có tài khoản? <a class="link" data-act="start">Đăng ký</a> · <a class="link" data-act="recover">Dùng mã chuyển máy</a></p>`);
+  s.querySelector('#lg-f').onsubmit = async e => {
+    e.preventDefault(); const b = e.target.querySelector('button'); b.disabled = true; s.querySelector('#lg-e').textContent = '';
+    try {
+      const r = await rpc('eco_login', { p_user: s.querySelector('#lg-u').value, p_pass: s.querySelector('#lg-p').value });
+      supaToken = r.token; me.id = r.id; ls.set('ecocity.supa.token', r.token); ls.set('ecocity.supa.id', r.id); myLogin = s.querySelector('#lg-u').value.trim().toLowerCase();
+      await syncSupa(); const m = meMember(); me.admin = !!(m && m.perm === 'admin');
+      closeSheet(); hideWelcome(); toast('Chào mừng trở lại, ' + ((m || {}).nick || '') + '!'); go(me.admin ? 'admin' : 'home');
+    } catch (er) { s.querySelector('#lg-e').textContent = er.message; b.disabled = false; }
+  };
+  setTimeout(() => s.querySelector('#lg-u').focus(), 250);
+}
+function setLoginSheet() {
+  const s = sheet(`${sheetHead(myLogin ? 'Đổi mật khẩu' : 'Tạo tên đăng nhập & mật khẩu', 'Dùng để đăng nhập lại trên bất kỳ máy nào. Mật khẩu được mã hóa, không ai xem được, kể cả quản trị viên.')}
+<form id="sl-f" novalidate><label class="fld"><span>Tên đăng nhập</span><input class="inp" id="sl-u" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="24" value="${esc(myLogin || '')}" placeholder="VD: quantri.ecocity"></label>
+${pwField('sl-p', 'Mật khẩu mới', 'new-password')}<p class="note" style="margin-top:6px">Ít nhất 8 ký tự, có cả chữ và số.</p>${pwField('sl-p2', 'Nhập lại mật khẩu', 'new-password')}
+<p id="sl-e" class="note" style="color:#b42318;font-weight:600;min-height:1em"></p><button class="btn dark w" style="margin-top:8px">${ic('check', 18)} Lưu</button></form>`);
+  s.querySelector('#sl-f').onsubmit = async e => {
+    e.preventDefault(); const err = m => s.querySelector('#sl-e').textContent = m;
+    const u = s.querySelector('#sl-u').value.trim().toLowerCase(), p = s.querySelector('#sl-p').value;
+    if (p !== s.querySelector('#sl-p2').value) return err('Hai lần nhập mật khẩu không khớp.');
+    const b = e.target.querySelector('button'); b.disabled = true;
+    try { myLogin = await rpc('eco_set_login', { p_token: supaToken, p_user: u, p_pass: p }); closeSheet(); toast('Đã lưu. Lần sau đăng nhập bằng: ' + myLogin); render(true); }
+    catch (er) { err(er.message); b.disabled = false; }
+  };
+}
+async function supaLogout() {
+  try { await rpc('eco_logout', { p_token: supaToken }); } catch { }
+  supaToken = null; me.id = null; me.admin = false; myLogin = null; ls.set('ecocity.supa.token', null); ls.set('ecocity.supa.id', null);
+  closeSheet(); welcomeDismissed = false; welcomeAuto = true; location.hash = 'home'; showWelcome(); toast('Đã đăng xuất');
 }
 function claimAdminSheet() {
   const s = sheet(`${sheetHead('Nhập mã quản trị', 'Dành cho giáo viên / ban tổ chức đã được cấp mã quản trị.')}
@@ -594,7 +633,7 @@ const AUTH = {
   okReset() { ls.set('ecocity.fail', { n: 0, until: 0 }); },
   pwRule(pw) { return pw.length >= 8 && /[a-zA-Z]/.test(pw) && /\d/.test(pw); }
 };
-const pwField = (id, label, ac) => `<label class="fld"><span>${label}</span><div style="position:relative"><input class="inp" type="password" id="${id}" autocomplete="${ac}" maxlength="64" style="padding-right:56px"><button type="button" class="x" data-act="pwshow" data-v="${id}" aria-label="Hiện mật khẩu" style="position:absolute;right:4px;top:4px;background:transparent;width:44px;height:40px">${ic('search', 18)}</button></div></label>`;
+const pwField = (id, label, ac) => `<label class="fld"><span>${label}</span><div style="position:relative"><input class="inp" type="password" id="${id}" autocomplete="${ac}" maxlength="64" style="padding-right:56px"><button type="button" class="x" data-act="pwshow" data-v="${id}" aria-label="Hiện mật khẩu" style="position:absolute;right:4px;top:4px;background:transparent;width:44px;height:40px">${ic('eye', 18)}</button></div></label>`;
 function authSheet(kind) {
   const reg = kind === 'register';
   const s = sheet(`${sheetHead(reg ? 'Đăng ký tài khoản' : 'Đăng nhập', reg ? 'Tạo tài khoản có mật khẩu để bảo vệ hồ sơ và điểm xanh của bạn.' : 'Nhập tên đăng nhập và mật khẩu của bạn.')}
@@ -822,24 +861,43 @@ function showWelcome() {
 <div class="bubble">Xin chào! Mình là <b>Mầm</b>.<br>Cùng làm Đà Lạt <b>xanh hơn</b> nhé!</div><div class="wl-m">${mascot()}</div></div>
 <div class="wl-card"><h1>Make Our City Greener</h1><p>Together, we make every action count. Báo rác, dọn rác, tích điểm và đổi quà xanh.</p>
 <button class="btn gs" data-act="start">GET STARTED <i>${ic('arrow', 20)}</i></button>
-<p class="wl-foot">${mode === 'supa' ? (meMember() ? 'Đã có hồ sơ? <button data-act="login">Vào ứng dụng</button>' : 'Đã dùng trên máy khác? <button data-act="login">Nhập mã chuyển máy</button>') : mode === 'local' && !PASSWORD_LOGIN ? (meMember() ? 'Đã có hồ sơ? <button data-act="login">Vào ứng dụng</button>' : 'Không cần mật khẩu — chỉ cần tạo hồ sơ.') : 'Đã có tài khoản? <button data-act="login">Đăng nhập</button>'}</p>
+<p class="wl-foot">${mode === 'supa' ? (meMember() ? 'Đã có hồ sơ? <button data-act="login">Vào ứng dụng</button>' : 'Đã có tài khoản? <button data-act="pwlogin">Đăng nhập</button>') : mode === 'local' && !PASSWORD_LOGIN ? (meMember() ? 'Đã có hồ sơ? <button data-act="login">Vào ứng dụng</button>' : 'Không cần mật khẩu — chỉ cần tạo hồ sơ.') : 'Đã có tài khoản? <button data-act="login">Đăng nhập</button>'}</p>
 <p class="note" style="text-align:center">REPORT – CLEAN – EARN – SHARE</p></div>`;
 }
 function hideWelcome() { welcomeDismissed = true; $('#welcome').classList.add('hide'); }
-async function onboarding(edit) {
+async function onboarding(edit, quick) {
   let nameGuess = '';
+  const signup = mode === 'supa' && !edit && !me.id && !quick;
   if (!edit && userCap && userCap.me) { try { const p = await userCap.me(); nameGuess = p && p.name || ''; } catch { } }
   const m = meMember() || {};
-  const s = sheet(`${sheetHead(edit ? 'Chỉnh sửa hồ sơ' : 'Tạo hồ sơ xanh', mode === 'supa' ? 'Không cần mật khẩu. Hồ sơ được lưu trên hệ thống ECO CITY.' : mode === 'local' ? 'Hồ sơ lưu trên trình duyệt này.' : 'Tài khoản gắn với đăng nhập Claude của bạn — không cần mật khẩu riêng.')}
+  const s = sheet(`${sheetHead(edit ? 'Chỉnh sửa hồ sơ' : signup ? 'Đăng ký tài khoản' : 'Tạo hồ sơ xanh', signup ? 'Tạo tài khoản để giữ điểm xanh và đăng nhập lại trên bất kỳ máy nào.' : mode === 'supa' ? 'Dùng thử không cần mật khẩu. Hồ sơ được lưu trên hệ thống ECO CITY.' : mode === 'local' ? 'Hồ sơ lưu trên trình duyệt này.' : 'Tài khoản gắn với đăng nhập Claude của bạn — không cần mật khẩu riêng.')}
 <div class="ok-art" style="width:92px">${mascot()}</div>
 <label class="fld"><span>Tên hiển thị</span><input class="inp" id="ob-nick" maxlength="40" value="${esc(m.nick || nameGuess)}" placeholder="VD: Ngọc Anh"></label>
 <div class="fld"><span>Bạn là</span><div class="chips" style="flex-wrap:wrap" id="ob-role">${ROLES.map(r => `<button class="chip${(m.role || 'Người dân') === r ? ' on' : ''}" data-role="${esc(r)}">${esc(r)}</button>`).join('')}</div></div>
 <label class="fld"><span>Nhóm / trường / tổ chức (không bắt buộc)</span><input class="inp" id="ob-team" maxlength="50" value="${esc(m.team || '')}" placeholder="VD: CLB Xanh THPT Bùi Thị Xuân"></label>
-<button class="btn w" style="margin-top:20px" id="ob-go">${edit ? 'Lưu thay đổi' : 'Bắt đầu hành động xanh'} ${ic('arrow', 18)}</button>`);
+${signup ? `<label class="fld"><span>Tên đăng nhập</span><input class="inp" id="ob-user" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="24" placeholder="VD: ngocanh.dl"></label>
+${pwField('ob-pass', 'Mật khẩu', 'new-password')}<p class="note" style="margin-top:6px">Ít nhất 8 ký tự, có cả chữ và số.</p>${pwField('ob-pass2', 'Nhập lại mật khẩu', 'new-password')}
+<p id="ob-e" class="note" style="color:#b42318;font-weight:600;min-height:1em"></p>` : ''}
+<button class="btn w" style="margin-top:20px" id="ob-go">${edit ? 'Lưu thay đổi' : signup ? 'Đăng ký & bắt đầu' : 'Bắt đầu hành động xanh'} ${ic('arrow', 18)}</button>
+${signup ? '<p class="note" style="text-align:center;margin-top:14px">Đã có tài khoản? <a class="link" data-act="pwlogin">Đăng nhập</a> · <a class="link" data-act="quickstart">Dùng thử không cần tài khoản</a></p>' : ''}`);
   s.querySelector('#ob-role').onclick = e => { const b = e.target.closest('[data-role]'); if (!b) return; $$('#ob-role .chip').forEach(c => c.classList.toggle('on', c === b)); };
   s.querySelector('#ob-go').onclick = async () => {
     const nick = $('#ob-nick').value.trim(); if (nick.length < 2) return toast('Nhập tên hiển thị (ít nhất 2 ký tự)');
     const role = ($('#ob-role .chip.on') || {}).dataset?.role || 'Người dân';
+    if (signup) {
+      const err = t => { s.querySelector('#ob-e').textContent = t; };
+      const user = s.querySelector('#ob-user').value.trim().toLowerCase(), pass = s.querySelector('#ob-pass').value;
+      if (!/^[a-z0-9._]{3,24}$/.test(user)) return err(SUPA_ERR.bad_username);
+      if (pass.length < 8 || !/[a-zA-Z]/.test(pass) || !/\d/.test(pass)) return err(SUPA_ERR.weak_password);
+      if (pass !== s.querySelector('#ob-pass2').value) return err('Hai lần nhập mật khẩu không khớp.');
+      const b = $('#ob-go'); b.disabled = true; err('');
+      try {
+        const r = await rpc('eco_signup', { p_nick: nick, p_role: role, p_team: $('#ob-team').value.trim(), p_user: user, p_pass: pass });
+        supaToken = r.token; me.id = r.id; myLogin = r.username; ls.set('ecocity.supa.token', r.token); ls.set('ecocity.supa.id', r.id);
+        await syncSupa(); closeSheet(); hideWelcome(); toast(`Chào mừng ${nick}! Tên đăng nhập: ${r.username}`); go('home');
+      } catch (er) { err(er.message); b.disabled = false; }
+      return;
+    }
     if (sb && !me.id) {
       const b = $('#ob-go'); b.disabled = true;
       try { const r = await supaRegister(nick, role, $('#ob-team').value.trim()); hideWelcome(); showCodeSheet(r.recovery, true); }
@@ -1318,7 +1376,9 @@ SCREENS.profile = () => {
 ${me.admin ? `<button class="item" data-act="go" data-v="admin" style="background:rgba(184,230,75,.12);border-color:rgba(184,230,75,.35)">${ic('shield', 22)}<span style="flex:1;font-weight:600">Khu vực quản trị</span><span class="tag" style="background:var(--lime);color:var(--deep)">${S.reports.filter(r => r.status === 'pending').length + S.joins.filter(j => j.status === 'submitted').length} chờ duyệt</span></button>` : ''}
 <button class="item" data-act="welcome">${ic('sparkle', 22)}<span style="flex:1;font-weight:600">Xem lại màn hình chào</span>${ic('arrow', 18)}</button></div>
 ${mode === 'supa' ? `<div class="card sec"><h3>Tài khoản</h3><p class="mute" style="font-size:13px;margin-top:4px">Mã thành viên: <b style="color:#fff;letter-spacing:.05em">${esc(m.code || '')}</b>${me.admin ? ' · <span style="color:var(--lime)">Quản trị viên</span>' : ''}</p>
-<button class="btn ghost sm w" style="margin-top:12px" data-act="getcode">${ic('copy', 16)} Lấy mã chuyển máy</button>
+<p class="mute" style="font-size:13px;margin-top:4px">${myLogin ? `Tên đăng nhập: <b style="color:#fff">${esc(myLogin)}</b>` : 'Chưa đặt tên đăng nhập và mật khẩu.'}</p>
+<button class="btn ${myLogin || !me.admin ? 'ghost ' : ''}sm w" style="margin-top:12px" data-act="setlogin">${ic('shield', 16)} ${myLogin ? 'Đổi mật khẩu' : 'Tạo tên đăng nhập & mật khẩu'}</button>
+<div class="grid2" style="margin-top:10px"><button class="btn ghost sm" data-act="getcode">${ic('copy', 16)} Mã chuyển máy</button><button class="btn ghost sm" data-act="supalogout">Đăng xuất</button></div>
 ${me.admin ? '' : `<button class="btn ghost sm w" style="margin-top:10px" data-act="claimadmin">${ic('shield', 16)} Nhập mã quản trị</button>`}
 <p class="note">Dữ liệu được lưu chung trên hệ thống, quản trị viên thấy báo cáo từ mọi máy.</p></div>` : mode === 'local' ? `<div class="card sec"><h3>${PASSWORD_LOGIN ? 'Tài khoản & bảo mật' : 'Quản trị & dữ liệu'}</h3><p class="mute" style="font-size:13px;margin-top:4px">${PASSWORD_LOGIN ? `Đăng nhập: <b style="color:#fff">${esc((AUTH.byId(me.id) || {}).u || '')}</b> · ` : ''}Dữ liệu lưu trên trình duyệt này.</p>
 ${PASSWORD_LOGIN ? `<div class="grid2" style="margin-top:12px"><button class="btn ghost sm" data-act="chpw">${ic('edit', 16)} Đổi mật khẩu</button><button class="btn ghost sm" data-act="logout">Đăng xuất</button></div>` : ''}
@@ -1478,6 +1538,11 @@ document.addEventListener('click', async e => {
     auth: () => authSheet(v),
     getcode: async () => { try { const c = await rpc('eco_new_recovery', { p_token: supaToken }); showCodeSheet(c, false); } catch (er) { toast(er.message); } },
     claimadmin: () => claimAdminSheet(),
+    pwlogin: () => loginSheet(),
+    quickstart: () => onboarding(false, true),
+    recover: () => recoverSheet(),
+    setlogin: () => setLoginSheet(),
+    supalogout: () => { if (!myLogin && !el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Chưa có mật khẩu — đã lưu mã chuyển máy? Bấm lần nữa'; return; } supaLogout(); },
     perm: () => { const m = S.members.find(x => x.id === id); if (!m) return; const on = m.perm === 'admin'; guard(() => patch('members', id, { perm: on ? '' : 'admin' }), on ? 'Đã gỡ quyền quản trị' : 'Đã cấp quyền quản trị'); },
     pwshow: () => { const i = $('#' + v); if (i) i.type = i.type === 'password' ? 'text' : 'password'; },
     chpw: () => changePwSheet(),
