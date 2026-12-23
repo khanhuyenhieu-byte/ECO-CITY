@@ -209,6 +209,12 @@ textarea.inp{min-height:96px;resize:vertical}
 .ba-line i{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:40px;height:40px;border-radius:50%;background:#fff;color:var(--deep);display:flex;align-items:center;justify-content:center}
 .ba-line i svg{width:12px;height:12px}
 .ba-range{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:ew-resize}
+.post{margin-bottom:12px}
+.post-t{margin:12px 0;font-size:14.5px;white-space:pre-line;overflow-wrap:anywhere}
+.post-i{width:100%;max-height:420px;object-fit:cover;border-radius:18px;cursor:zoom-in}
+.post-b{display:flex;gap:18px;margin-top:8px}
+.post-b button{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:600;font-size:13.5px}
+.post-b .on{color:#ff9a9d}.post-b .on path{fill:currentColor}
 .lightbox{position:absolute;inset:0;z-index:1500;background:rgba(0,0,0,.88);display:grid;place-items:center;padding:20px}
 .lightbox img{max-height:86dvh;border-radius:16px}
 </style>
@@ -303,6 +309,8 @@ const P = {
   locate: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3',
   camera: 'M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
   pin: 'M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  heart: 'M12 20.5S3.5 15.6 3.5 9.4A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8.5 2.4c0 6.2-8.5 11.1-8.5 11.1z',
+  chat: 'M4 5h16v11H11l-5 4v-4H4z',
   leaf: 'M5 19c0-9 6-14 15-14 0 9-5 15-14 15M5 19l8-8',
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
   chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
@@ -448,8 +456,8 @@ const monthKey = ts => { const d = new Date(ts); return d.getFullYear() * 12 + d
 const MONTHS = ['Th1', 'Th2', 'Th3', 'Th4', 'Th5', 'Th6', 'Th7', 'Th8', 'Th9', 'Th10', 'Th11', 'Th12'];
 
 /* ---------- state ---------- */
-const COLS = ['reports', 'joins', 'ledger', 'gifts', 'redemptions', 'campaigns', 'members'];
-const S = { reports: [], joins: [], ledger: [], gifts: [], redemptions: [], campaigns: [], members: [], cfg: { ...DEFAULT_CFG } };
+const COLS = ['reports', 'joins', 'ledger', 'gifts', 'redemptions', 'campaigns', 'members', 'posts', 'comments', 'likes'];
+const S = { reports: [], joins: [], ledger: [], gifts: [], redemptions: [], campaigns: [], members: [], posts: [], comments: [], likes: [], cfg: { ...DEFAULT_CFG } };
 const me = { id: null, admin: false, canWrite: true, pos: null };
 let db = null, assets = null, userCap = null, mode = 'loading', loaded = false, stale = false;
 const LS = 'ecocity.v1';
@@ -470,6 +478,7 @@ const SUPA_ERR = {
   cannot_remove_own_admin: 'Không thể tự gỡ quyền quản trị của chính mình.',
   hazard_task: 'Đây là điểm rác nguy hiểm — chỉ người phụ trách được xử lý, không tự thu gom.',
   bad_username: 'Tên đăng nhập 3–24 ký tự: chữ thường không dấu, số, dấu chấm hoặc gạch dưới.', weak_password: 'Mật khẩu cần ít nhất 8 ký tự, có cả chữ và số.',
+  bad_text: 'Nội dung quá ngắn hoặc quá dài.', bad_photo: 'Ảnh không hợp lệ — hãy chọn lại.', too_many: 'Bạn gửi hơi nhiều rồi — nghỉ một lát rồi thử lại nhé.', no_post: 'Bài đăng không còn hoặc chưa được duyệt.',
   username_taken: 'Tên đăng nhập này đã có người dùng.', bad_login: 'Tên đăng nhập hoặc mật khẩu không đúng.', locked: 'Nhập sai nhiều lần — tài khoản tạm khóa vài phút, hãy thử lại sau.'
 };
 function supaErr(e) { const raw = String(e && (e.message || e.code) || e || ''); const k = Object.keys(SUPA_ERR).find(x => raw.includes(x)); const er = new Error(k ? SUPA_ERR[k] : (/fetch|network|Failed/i.test(raw) ? 'Mất kết nối mạng — thử lại sau.' : 'Lỗi máy chủ: ' + raw)); er.code = k || 'server'; return er; }
@@ -854,7 +863,7 @@ const isShortGmaps = t => /(maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(t);
 const SHORT_MSG = 'Link rút gọn của Google Maps chưa đọc được. Trong Google Maps, chạm giữ vào điểm cần ghim để hiện tọa độ (VD: 11.94180, 108.44300), sao chép rồi dán vào đây.';
 
 /* ---------- router ---------- */
-const VIEWS = ['home', 'map', 'action', 'points', 'rewards', 'stats', 'profile', 'admin', 'garden'];
+const VIEWS = ['home', 'map', 'action', 'points', 'rewards', 'stats', 'profile', 'admin', 'garden', 'community'];
 let view = 'home', pendingRender = false;
 function go(v) { if (location.hash !== '#' + v) location.hash = v; else route(); }
 function route() {
@@ -977,6 +986,7 @@ ${meMember() ? gardenCard() : ''}
 <div class="card sec row">${ring(monthPts / goal, 104, num(monthPts), '/' + goal + ' điểm')}<div><h3>Mục tiêu tháng này</h3><p class="mute" style="font-size:13.5px;margin-top:4px">${monthPts >= goal ? 'Tuyệt vời! Bạn đã đạt mục tiêu điểm xanh tháng này.' : `Còn ${num(goal - monthPts)} điểm nữa để đạt mục tiêu. Mỗi lần dọn rác được xác nhận +${S.cfg.cleanup} điểm.`}</p></div></div>
 <div class="sec"><h2>Thành tích & huy hiệu <a data-act="go" data-v="points">Xem ví điểm</a></h2><div class="badges">${badgesOf(me.id).map(([i, n, on]) => `<div class="badge${on ? '' : ' off'}"><span>${ic(i, 26)}</span>${esc(n)}</div>`).join('')}</div></div>
 <div class="sec"><h2>Điểm rác mới báo cáo <a data-act="go" data-v="map">Bản đồ</a></h2><div class="list">${recent.length ? recent.map(repItem).join('') : '<div class="empty">Chưa có báo cáo nào. Hãy là người đầu tiên!</div>'}</div></div>
+<div class="sec"><h2>Cộng đồng xanh <a data-act="go" data-v="community">Xem tất cả</a></h2>${(() => { const p = feedPosts().find(x => x.status === 'approved'); return p ? postCard(p) : '<div class="empty">Chưa có bài đăng nào.<br><button class="btn sm" style="margin-top:12px" data-act="newpost">Chia sẻ hoạt động đầu tiên</button></div>'; })()}</div>
 <div class="sec"><button class="btn ghost w" data-act="go" data-v="stats">${ic('chart', 18)} Thống kê toàn thành phố</button></div>`;
 };
 const repItem = r => `<button class="item" data-act="rep" data-id="${esc(r.id)}"><img src="${esc(repImg(r))}" alt="" loading="lazy"><div style="flex:1"><div class="t">${esc(r.addr || 'Điểm rác')}</div><div class="s">${esc((TYPES[r.type] || TYPES.other).vi)} · ${ago(r.ts)}</div><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${statusTag(r.status)}${demoTag(r)}</div></div></button>`;
@@ -986,6 +996,10 @@ function notifs() {
   S.reports.filter(r => r.uid === me.id && r.status !== 'pending').forEach(r => out.push({ ts: r.upd || r.ts, t: `Báo cáo ${r.code || ''} → ${STATUS[r.status]?.vi || r.status}`, i: 'flag' }));
   ledgerOf(me.id).forEach(l => out.push({ ts: l.ts, t: `${l.pts > 0 ? '+' : ''}${l.pts} điểm · ${l.note || ''}`, i: 'leaf' }));
   S.redemptions.filter(r => r.uid === me.id && r.status !== 'waiting').forEach(r => out.push({ ts: r.upd || r.ts, t: `Quà ${r.giftName}: ${redStatus(r).toLowerCase()}`, i: 'gift' }));
+  const myPosts = new Set(S.posts.filter(p => p.uid === me.id).map(p => p.id));
+  S.posts.filter(p => p.uid === me.id && p.upd > p.ts && p.status !== 'pending').forEach(p => out.push({ ts: p.upd, t: p.status === 'approved' ? 'Bài đăng của bạn đã được duyệt' : 'Bài đăng của bạn chưa được duyệt', i: 'chat' }));
+  S.comments.filter(c => myPosts.has(c.post) && c.uid !== me.id).forEach(c => out.push({ ts: c.ts, t: `${nickOf(c.uid)} bình luận: ${c.text.slice(0, 80)}`, i: 'chat' }));
+  S.likes.filter(l => myPosts.has(l.post) && l.uid !== me.id).forEach(l => out.push({ ts: l.ts, t: `${nickOf(l.uid)} thích bài đăng của bạn`, i: 'heart' }));
   return out.sort((a, b) => b.ts - a.ts).slice(0, 30);
 }
 
@@ -1276,7 +1290,7 @@ function openAchievement(jid) {
   const j = S.joins.find(x => x.id === jid); if (!j) return; const r = S.reports.find(x => x.id === j.ref) || {}; const p = joinPhotos(j, r);
   sheet(`${sheetHead('Trước & sau khi dọn', esc(r.addr || ''))}<div style="margin-top:14px">${baHTML(p.b, p.a)}</div><p class="note" style="text-align:center">Kéo thanh ở giữa để so sánh</p>
 <dl class="kv"><dt>Khối lượng</dt><dd>${num(j.kg)} kg</dd>${j.bottles ? `<dt>Chai nhựa</dt><dd>${num(j.bottles)} chai</dd>` : ''}<dt>Người dọn</dt><dd>${esc(nickOf(j.uid))}</dd><dt>Ngày</dt><dd>${fmtDate(j.upd || j.ts).slice(0, 10)}</dd></dl>
-<button class="btn w" style="margin-top:18px" data-act="shareach" data-id="${esc(j.id)}">${ic('share', 18)} Tạo ảnh thành tích để chia sẻ</button>`);
+<button class="btn w" style="margin-top:18px" data-act="shareach" data-id="${esc(j.id)}">${ic('share', 18)} Tạo ảnh thành tích để chia sẻ</button>${postJoinBtn(j)}`);
 }
 const APP_URL = 'https://khanhuyenhieu-byte.github.io/ECO-CITY/';
 const appUrl = () => (/^https?:$/.test(location.protocol) && !window.claude && !/localhost|127\.0\.0\.1/.test(location.hostname)) ? location.origin + location.pathname : APP_URL;
@@ -1358,7 +1372,7 @@ function openTask(rid, kind = 'task') {
     return sheet(`${sheetHead(title, j.status === 'approved' ? 'Đã được xác nhận hoàn thành' : j.status === 'rejected' ? 'Minh chứng chưa được chấp nhận' : 'Đã gửi minh chứng · chờ quản trị viên xác nhận')}
 ${kind === 'task' ? (() => { const p = joinPhotos(j, tgt); return `<div style="margin-top:14px">${baHTML(p.b, p.a)}</div><p class="note" style="text-align:center">Kéo thanh ở giữa để so sánh trước và sau</p>`; })() : ''}
 <dl class="kv"><dt>Khối lượng</dt><dd>${num(j.kg)} kg</dd>${j.bottles ? `<dt>Chai nhựa</dt><dd>${num(j.bottles)} chai</dd>` : ''}<dt>Phân loại đúng</dt><dd>${j.sorted ? 'Có' : 'Không'}</dd><dt>Gửi lúc</dt><dd>${fmtDate(j.upd)}</dd></dl>
-${j.status === 'approved' && kind === 'task' ? `<button class="btn w" style="margin-top:18px" data-act="shareach" data-id="${esc(j.id)}">${ic('share', 18)} Tạo ảnh thành tích để chia sẻ</button>` : ''}
+${j.status === 'approved' && kind === 'task' ? `<button class="btn w" style="margin-top:18px" data-act="shareach" data-id="${esc(j.id)}">${ic('share', 18)} Tạo ảnh thành tích để chia sẻ</button>${postJoinBtn(j)}` : ''}
 <button class="btn ghost w" style="margin-top:10px" data-act="close">Đóng</button>`);
   }
   const s = sheet(`${sheetHead(title, kind === 'campaign' ? 'Chiến dịch xanh · gửi minh chứng tham gia' : 'Nhiệm vụ dọn rác')}
@@ -1395,6 +1409,107 @@ function openCampaign(cid) {
 <dl class="kv"><dt>Người tham gia</dt><dd>${n}${c.goal ? ' / ' + esc(c.goal) : ''}</dd><dt>Điểm thưởng</dt><dd>+${S.cfg.campaign} điểm khi được xác nhận</dd></dl>
 ${c.goal ? `<div class="prog" style="margin-top:12px"><div style="width:${Math.min(100, n / c.goal * 100)}%"></div></div>` : ''}
 <div style="margin-top:18px">${mj ? `<button class="btn dark w" data-act="ctask" data-id="${esc(cid)}">${mj.status === 'joined' ? 'Gửi minh chứng tham gia' : 'Xem trạng thái'}</button>` : `<button class="btn w" data-act="cjoin" data-id="${esc(cid)}">${ic('users', 18)} Đăng ký tham gia</button>`}</div>`);
+}
+
+/* ---------- green community ---------- */
+let cTab = 'feed';
+const feedPosts = () => S.posts.filter(p => p.status === 'approved' || p.uid === me.id).sort((a, b) => b.ts - a.ts);
+const postJoinBtn = j => j.uid === me.id && j.status === 'approved' ? `<button class="btn ghost w" style="margin-top:10px" data-act="postjoin" data-id="${esc(j.id)}">${ic('chat', 18)} Đăng lên Cộng đồng xanh</button>` : '';
+function postCard(p, review) {
+  const m = S.members.find(x => x.id === p.uid) || {}, likes = S.likes.filter(l => l.post === p.id), liked = likes.some(l => l.uid === me.id), n = S.comments.filter(c => c.post === p.id).length;
+  const a = imgSrc(p.p1, p.i1, ''), b = imgSrc(p.p2, p.i2, '');
+  return `<article class="card post"><div class="row"><span class="av" style="width:40px;height:40px;font-size:14px">${esc(initials(nickOf(p.uid)))}</span><div style="flex:1"><b style="font-size:14.5px">${esc(nickOf(p.uid))}</b><div class="mute" style="font-size:12px">${m.team ? esc(m.team) + ' · ' : ''}${ago(p.ts)}</div></div>${demoTag(p)}${p.status === 'pending' ? '<span class="tag" style="color:var(--yellow)">Chờ duyệt</span>' : p.status === 'rejected' ? '<span class="tag" style="color:#ff9a9d">Không được duyệt</span>' : ''}</div>
+<p class="post-t">${esc(p.text)}</p>${a && b ? baHTML(a, b) : a || b ? `<img class="post-i" src="${esc(a || b)}" alt="Ảnh hoạt động" loading="lazy" data-act="zoom">` : ''}
+${review ? `<div class="row" style="margin-top:14px;gap:8px"><button class="btn sm" data-act="postok" data-id="${esc(p.id)}">${ic('check', 16)} Duyệt</button><button class="btn sm red" data-act="postno" data-id="${esc(p.id)}">Từ chối</button></div>`
+    : `<div class="post-b">${p.status === 'approved' ? `<button data-act="like" data-id="${esc(p.id)}" class="${liked ? 'on' : ''}" aria-pressed="${liked}" aria-label="Thích, ${likes.length} lượt">${ic('heart', 20)} ${likes.length}</button><button data-act="cmts" data-id="${esc(p.id)}" aria-label="Bình luận, ${n}">${ic('chat', 20)} ${n ? n + ' bình luận' : 'Bình luận'}</button>` : ''}<span style="flex:1"></span>${p.uid === me.id || me.admin ? `<button data-act="delpost" data-id="${esc(p.id)}" class="mute">Xóa</button>` : ''}</div>`}</article>`;
+}
+SCREENS.community = () => {
+  let body = '';
+  if (cTab === 'feed') {
+    const ps = feedPosts();
+    body = `<button class="item" data-act="newpost" style="margin-bottom:14px"><span class="av" style="width:40px;height:40px;font-size:14px">${esc(initials((meMember() || {}).nick))}</span><span class="mute" style="flex:1">Hôm nay bạn đã làm gì cho Đà Lạt?</span><span style="color:var(--lime)">${ic('camera', 22)}</span></button>
+${ps.length ? ps.slice(0, 50).map(p => postCard(p)).join('') : '<div class="empty">Chưa có bài đăng nào. Hãy là người đầu tiên chia sẻ!</div>'}`;
+  }
+  if (cTab === 'camps') {
+    const cs = [...S.campaigns].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    body = `${me.admin ? `<button class="btn w" style="margin-bottom:14px" data-act="admin-camps">${ic('plus', 18)} Tạo chiến dịch</button>` : ''}
+${cs.length ? cs.map(c => { const n = joinsOf(c.id, 'campaign').length, mj = myJoin(c.id, 'campaign'); return `<div class="card post"><div class="row" style="justify-content:space-between"><span class="tag">${ic('calendar', 13)} ${esc(c.date || 'Chưa định ngày')}</span>${demoTag(c)}</div><h3 style="margin-top:10px;font-size:17px">${esc(c.name)}</h3><p class="mute" style="font-size:13px;margin-top:4px">${esc(c.place || '')}</p>
+<p style="margin-top:10px;font-size:13.5px">${n}${c.goal ? ' / ' + esc(c.goal) : ''} người tham gia · <b style="color:var(--yellow)">+${S.cfg.campaign} điểm</b></p>${c.goal ? `<div class="prog" style="margin-top:8px"><div style="width:${Math.min(100, n / c.goal * 100)}%"></div></div>` : ''}
+<button class="btn sm w${mj ? ' ghost' : ''}" style="margin-top:14px" data-act="${mj ? 'camp' : 'cjoin'}" data-id="${esc(c.id)}">${mj ? 'Bạn đã đăng ký · xem chi tiết' : 'Đăng ký tham gia'}</button></div>`; }).join('') : `<div class="empty">Chưa có chiến dịch nào.${me.admin ? '' : ' Quản trị viên sẽ đăng chiến dịch tại đây.'}</div>`}`;
+  }
+  if (cTab === 'honor') {
+    const d = new Date(), since = new Date(d.getFullYear(), d.getMonth(), 1).getTime(), kg = {};
+    S.joins.filter(j => j.status === 'approved' && (j.upd || j.ts) >= since && +j.kg > 0).forEach(j => { kg[j.uid] = (kg[j.uid] || 0) + +j.kg; });
+    const top = Object.entries(kg).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    body = `<p class="mute" style="font-size:13.5px">Tháng ${d.getMonth() + 1}/${d.getFullYear()} · chỉ tính hoạt động đã được quản trị viên xác nhận.</p>
+<div class="sec"><h2>Cá nhân tích cực</h2>${leaderboard(10, { since })}</div>
+<div class="sec"><h2>Tập thể tích cực</h2><div class="card">${teamboard({ since })}</div></div>
+<div class="sec"><h2>Thu gom nhiều rác nhất</h2>${top.length ? `<div class="card">${hbars(top.map(([u, v]) => ({ l: nickOf(u), v })), ' kg')}</div>` : '<div class="empty">Tháng này chưa có lượt dọn rác nào được xác nhận.</div>'}</div>`;
+  }
+  return `<div class="top"><button class="ib" data-act="go" data-v="home" aria-label="Quay lại">${ic('back', 20)}</button><h1>Cộng đồng xanh</h1></div>
+<div class="tabs">${[['feed', 'Bảng tin'], ['camps', 'Chiến dịch'], ['honor', 'Vinh danh']].map(([k, l]) => `<button class="${cTab === k ? 'on' : ''}" data-act="ctab" data-v="${k}">${l}</button>`).join('')}</div>${body}`;
+};
+async function toggleLike(id, el) {
+  if (!meMember()) return showWelcome();
+  const lid = 'l_' + id + '_' + me.id; el.disabled = true;
+  await guard(() => S.likes.some(l => l.id === lid) ? del('likes', lid) : put('likes', lid, { post: id, uid: me.id, ts: now() }));
+  el.disabled = false;
+}
+function openComposer(j) {
+  if (!meMember()) return showWelcome();
+  const fromJoin = j && (j.beforeP || j.beforeI) && (j.afterP || j.afterI), files = {};
+  let ba = false;
+  const s = sheet(`${sheetHead('Chia sẻ hoạt động xanh', me.admin ? 'Bài của quản trị viên hiển thị ngay.' : 'Bài sẽ hiển thị cho mọi người sau khi được duyệt.')}
+<label class="fld"><span>Nội dung</span><textarea class="inp" id="po-t" maxlength="1000" placeholder="Bạn đã làm gì, ở đâu, cùng ai?">${j ? esc(`Mình vừa thu gom ${num(j.kg)} kg rác cùng ECO CITY!`) : ''}</textarea></label>
+${fromJoin ? `<div style="margin-top:14px">${baHTML(joinPhotos(j).b, joinPhotos(j).a)}</div>` : `<div class="opts" style="margin-top:14px"><button class="opt on" id="po-m1">Một ảnh</button><button class="opt" id="po-m2">Ảnh trước & sau</button></div>
+<div class="grid2" style="margin-top:10px" id="po-g"><label class="drop" style="min-height:140px;grid-column:1/-1" for="po-1" id="po-l1"></label><label class="drop hide" style="min-height:140px" for="po-2" id="po-l2"></label></div>
+<input type="file" id="po-1" accept="image/*" class="hide"><input type="file" id="po-2" accept="image/*" class="hide">`}
+<p class="note">Đừng đăng ảnh rõ mặt người khác khi chưa được họ đồng ý. Không ghi số điện thoại hay địa chỉ nhà.</p>
+<p id="po-e" class="note" role="alert" style="color:#b42318;font-weight:600;min-height:1em"></p><button class="btn dark w" id="po-go">${ic('upload', 18)} Đăng bài</button>`);
+  const q = x => s.querySelector(x);
+  if (!fromJoin) {
+    const empty = t => `<span>${ic('camera', 28)}</span><b style="font-size:13px;color:var(--ink)">${t}</b>`;
+    const paint = () => {
+      q('#po-m1').classList.toggle('on', !ba); q('#po-m2').classList.toggle('on', ba); q('#po-l2').classList.toggle('hide', !ba); q('#po-l1').style.gridColumn = ba ? '' : '1/-1';
+      q('#po-l1').innerHTML = files[1] ? `<img src="${files[1].url}" alt="Ảnh đã chọn">` : empty(ba ? 'Ảnh trước' : 'Chọn ảnh (không bắt buộc)');
+      q('#po-l2').innerHTML = files[2] ? `<img src="${files[2].url}" alt="Ảnh sau đã chọn">` : empty('Ảnh sau');
+    };
+    q('#po-m1').onclick = () => { ba = false; paint(); }; q('#po-m2').onclick = () => { ba = true; paint(); };
+    [1, 2].forEach(k => q('#po-' + k).onchange = async e => { const f = e.target.files[0]; if (!f) return; try { files[k] = { f, url: (await shrink(f, 700)).url }; paint(); } catch (er) { toast(er.message); } });
+    paint();
+  }
+  q('#po-go').onclick = async () => {
+    const text = q('#po-t').value.trim(), err = m => { q('#po-e').textContent = m; };
+    err(''); if (text.length < 5) return err('Hãy viết ít nhất 5 ký tự.');
+    if (ba && (!files[1] || !files[2])) return err('Cần chọn đủ ảnh trước và ảnh sau.');
+    const b = q('#po-go'), old = b.innerHTML; b.disabled = true; b.textContent = 'Đang đăng…';
+    const ok = await guard(async () => {
+      const o = { uid: me.id, text, status: me.admin ? 'approved' : 'pending', ts: now(), upd: now() };
+      const add = (k, r) => { if (r.pid) o['p' + k] = r.pid; else if (r.img) o['i' + k] = r.img; };
+      if (fromJoin) { add(1, { pid: j.beforeP, img: j.beforeI }); add(2, { pid: j.afterP, img: j.afterI }); }
+      else { if (files[1]) add(1, await storePhoto(files[1].f)); if (ba) add(2, await storePhoto(files[2].f)); }
+      await put('posts', newId(), o);
+    }, me.admin ? 'Đã đăng bài' : 'Đã gửi — bài sẽ hiển thị sau khi được duyệt');
+    if (!s.isConnected) return;
+    if (ok) { cTab = 'feed'; closeSheet(); go('community'); } else { b.disabled = false; b.innerHTML = old; }
+  };
+}
+function openComments(id) {
+  const p = S.posts.find(x => x.id === id); if (!p) return;
+  const s = sheet(`${sheetHead('Bình luận', esc(p.text.length > 90 ? p.text.slice(0, 90) + '…' : p.text))}<div id="cm-l" class="list" style="margin-top:14px"></div>
+<form id="cm-f" class="row" style="margin-top:14px;gap:8px"><input class="inp" id="cm-t" maxlength="500" autocomplete="off" placeholder="Viết bình luận…" aria-label="Viết bình luận" style="flex:1"><button class="btn dark" aria-label="Gửi bình luận">Gửi</button></form>`);
+  s._refresh = () => {
+    if (!S.posts.some(x => x.id === id)) { pendingRender = true; return closeSheet(); }
+    const cs = S.comments.filter(c => c.post === id).sort((a, b) => a.ts - b.ts);
+    s.querySelector('#cm-l').innerHTML = cs.length ? cs.map(c => `<div class="item" style="cursor:default;align-items:flex-start"><div style="flex:1"><b style="font-size:13.5px">${esc(nickOf(c.uid))}</b> <span class="mute" style="font-size:12px">${ago(c.ts)}</span><p style="font-size:14px;margin-top:2px;overflow-wrap:anywhere">${esc(c.text)}</p></div>${c.uid === me.id || me.admin ? `<button class="mute" style="font-size:12.5px;min-height:32px" data-act="delcmt" data-id="${esc(c.id)}">Xóa</button>` : ''}</div>`).join('') : '<p class="mute" style="text-align:center;padding:14px 0">Chưa có bình luận nào.</p>';
+  };
+  s._refresh();
+  s.querySelector('#cm-f').onsubmit = async e => {
+    e.preventDefault(); if (!meMember()) { closeSheet(); return showWelcome(); }
+    const i = s.querySelector('#cm-t'), b = e.target.querySelector('button'), text = i.value.trim(); if (!text) return; b.disabled = true;
+    if (await guard(() => put('comments', newId(), { post: id, uid: me.id, text, ts: now() }))) { i.value = ''; s._refresh(); s.scrollTop = s.scrollHeight; }
+    b.disabled = false;
+  };
 }
 
 /* ---------- points ---------- */
@@ -1561,8 +1676,9 @@ ${impactHTML(me.id)}
 <div class="sec list"><button class="item" data-act="go" data-v="garden">${ic('tree', 22)}<span style="flex:1;font-weight:600">Vườn xanh của tôi</span>${ic('arrow', 18)}</button>
 <button class="item" data-act="go" data-v="points">${ic('wallet', 22)}<span style="flex:1;font-weight:600">Ví điểm xanh & xếp hạng</span>${ic('arrow', 18)}</button>
 <button class="item" data-act="go" data-v="action">${ic('trash', 22)}<span style="flex:1;font-weight:600">Hành động xanh</span>${ic('arrow', 18)}</button>
+<button class="item" data-act="go" data-v="community">${ic('chat', 22)}<span style="flex:1;font-weight:600">Cộng đồng xanh</span>${ic('arrow', 18)}</button>
 <button class="item" data-act="go" data-v="stats">${ic('chart', 22)}<span style="flex:1;font-weight:600">Thống kê thành phố</span>${ic('arrow', 18)}</button>
-${me.admin ? `<button class="item" data-act="go" data-v="admin" style="background:rgba(184,230,75,.12);border-color:rgba(184,230,75,.35)">${ic('shield', 22)}<span style="flex:1;font-weight:600">Khu vực quản trị</span><span class="tag" style="background:var(--lime);color:var(--deep)">${S.reports.filter(r => r.status === 'pending').length + S.joins.filter(j => j.status === 'submitted').length} chờ duyệt</span></button>` : ''}
+${me.admin ? `<button class="item" data-act="go" data-v="admin" style="background:rgba(184,230,75,.12);border-color:rgba(184,230,75,.35)">${ic('shield', 22)}<span style="flex:1;font-weight:600">Khu vực quản trị</span><span class="tag" style="background:var(--lime);color:var(--deep)">${S.reports.filter(r => r.status === 'pending').length + S.joins.filter(j => j.status === 'submitted').length + S.posts.filter(p => p.status === 'pending').length} chờ duyệt</span></button>` : ''}
 <button class="item" data-act="welcome">${ic('sparkle', 22)}<span style="flex:1;font-weight:600">Xem lại màn hình chào</span>${ic('arrow', 18)}</button></div>
 ${mode === 'supa' ? `<div class="card sec"><h3>Tài khoản</h3><p class="mute" style="font-size:13px;margin-top:4px">Mã thành viên: <b style="color:#fff;letter-spacing:.05em">${esc(m.code || '')}</b>${me.admin ? ' · <span style="color:var(--lime)">Quản trị viên</span>' : ''}</p>
 <p class="mute" style="font-size:13px;margin-top:4px">${myLogin ? `Tên đăng nhập: <b style="color:#fff">${esc(myLogin)}</b>` : 'Chưa đặt tên đăng nhập và mật khẩu.'}</p>
@@ -1579,8 +1695,8 @@ ${me.admin ? '<button class="btn ghost sm" style="margin-top:10px" data-act="lc-
 /* ---------- admin ---------- */
 let aTab = 'reports', aSt = 'pending', aQ = '';
 SCREENS.admin = () => {
-  const tabs = [['reports', 'Báo cáo'], ['proofs', 'Minh chứng'], ['camps', 'Chiến dịch'], ['gifts', 'Quà tặng'], ['points', 'Điểm thưởng'], ['users', 'Tài khoản'], ['export', 'Xuất dữ liệu']];
-  const cnt = { reports: S.reports.filter(r => r.status === 'pending' || (r.hazard && ['verified', 'progress'].includes(r.status))).length, proofs: S.joins.filter(j => j.status === 'submitted' || (j.kind === 'campaign' && j.status === 'joined')).length, gifts: S.redemptions.filter(r => r.status === 'waiting' || r.status === 'shipping').length };
+  const tabs = [['reports', 'Báo cáo'], ['proofs', 'Minh chứng'], ['posts', 'Bài đăng'], ['camps', 'Chiến dịch'], ['gifts', 'Quà tặng'], ['points', 'Điểm thưởng'], ['users', 'Tài khoản'], ['export', 'Xuất dữ liệu']];
+  const cnt = { posts: S.posts.filter(p => p.status === 'pending').length, reports: S.reports.filter(r => r.status === 'pending' || (r.hazard && ['verified', 'progress'].includes(r.status))).length, proofs: S.joins.filter(j => j.status === 'submitted' || (j.kind === 'campaign' && j.status === 'joined')).length, gifts: S.redemptions.filter(r => r.status === 'waiting' || r.status === 'shipping').length };
   let body = '';
   if (aTab === 'reports') {
     const list = S.reports.filter(r => aSt === 'all' || (aSt === 'hazard' ? r.hazard && r.status !== 'resolved' && r.status !== 'rejected' : r.status === aSt)).sort((a, b) => (b.hazard ? 1 : 0) - (a.hazard ? 1 : 0) || b.ts - a.ts);
@@ -1595,6 +1711,10 @@ ${(j.beforeP || j.beforeI || j.afterP || j.afterI) ? `<div class="pair"><div><im
 <p style="font-size:13.5px;margin-top:8px"><b>${num(j.kg)} kg</b>${j.bottles ? ` · ${num(j.bottles)} chai nhựa` : ''} · ${j.sorted ? 'Có phân loại' : 'Không phân loại'}${j.note ? ' · ' + esc(j.note) : ''}</p>
 <div class="acts"><button class="btn sm" data-act="approve" data-id="${esc(j.id)}">${ic('check', 16)} Xác nhận & cộng điểm</button><button class="btn sm red" data-act="rejectj" data-id="${esc(j.id)}">Không duyệt</button></div></div>`; }).join('') : '<div class="empty">Không có minh chứng chờ duyệt.</div>'}
 ${cj.length ? `<h3 style="margin:20px 0 10px">Đăng ký chiến dịch chưa gửi minh chứng (${cj.length})</h3>${cj.map(j => `<div class="adm-row row"><div style="flex:1"><b>${esc(nickOf(j.uid))}</b><div class="mute" style="font-size:12.5px">${esc((S.campaigns.find(c => c.id === j.ref) || {}).name || '')}</div></div><button class="btn sm" data-act="approve" data-id="${esc(j.id)}">Xác nhận có mặt</button></div>`).join('')}` : ''}`;
+  }
+  if (aTab === 'posts') {
+    const wait = S.posts.filter(p => p.status === 'pending').sort((a, b) => a.ts - b.ts);
+    body = `<h3 style="margin-bottom:4px">Bài đăng chờ duyệt (${wait.length})</h3><p class="mute" style="font-size:13px;margin-bottom:12px">Kiểm tra ảnh không lộ mặt trẻ em, biển số xe hay thông tin riêng trước khi duyệt. Bài đã duyệt có thể xóa ngay trong Cộng đồng xanh.</p>${wait.length ? wait.map(p => postCard(p, true)).join('') : '<div class="empty">Không có bài chờ duyệt.</div>'}`;
   }
   if (aTab === 'camps') body = `<div class="card"><h3>Tạo chiến dịch mới</h3><label class="fld"><span>Tên chiến dịch</span><input class="inp" id="cp-n" maxlength="80"></label><div class="grid2"><label class="fld"><span>Ngày</span><input class="inp" id="cp-d" type="date"></label><label class="fld"><span>Mục tiêu (người)</span><input class="inp" id="cp-g" type="number" min="1"></label></div><label class="fld"><span>Địa điểm</span><input class="inp" id="cp-p" maxlength="100"></label><label class="fld"><span>Mô tả</span><textarea class="inp" id="cp-ds" maxlength="500"></textarea></label><button class="btn w" style="margin-top:14px" data-act="cp-add">${ic('plus', 18)} Tạo chiến dịch</button></div>
 <div class="sec">${S.campaigns.map(c => `<div class="adm-row"><div class="row"><div style="flex:1"><b>${esc(c.name)}</b> ${demoTag(c)}<div class="mute" style="font-size:12.5px">${esc(c.date || '')} · ${esc(c.place || '')} · ${joinsOf(c.id, 'campaign').length} đăng ký · ${S.joins.filter(j => j.ref === c.id && j.status === 'approved').length} đã xác nhận</div></div><button class="btn ghost sm" data-act="cp-del" data-id="${esc(c.id)}" aria-label="Xóa">${ic('trash', 16)}</button></div></div>`).join('') || '<div class="empty">Chưa có chiến dịch.</div>'}</div>`;
@@ -1684,6 +1804,16 @@ document.addEventListener('click', async e => {
     'cam-flip': () => { camFacing = camFacing === 'environment' ? 'user' : 'environment'; startStream(); },
     plant: () => { const p = PLANTS[v]; if (!p) return; if (earnedOf(me.id) < p.need) return toast(`Cần ${p.need} điểm để mở khóa ${p.vi}`); const m = meMember(); if (!m) return; guard(() => put('members', me.id, { ...Object.fromEntries(Object.entries(m).filter(([k]) => k !== 'id')), plant: v }), 'Đã chọn ' + p.vi); },
     ach: () => openAchievement(id),
+    ctab: () => { cTab = v; render(true); },
+    newpost: () => openComposer(),
+    postjoin: () => openComposer(S.joins.find(j => j.id === id)),
+    like: () => toggleLike(id, el),
+    cmts: () => openComments(id),
+    delcmt: () => { if (el.dataset.sure) return guard(() => del('comments', id), 'Đã xóa bình luận'); el.dataset.sure = 1; el.textContent = 'Bấm lần nữa'; },
+    delpost: () => { if (el.dataset.sure) return guard(async () => { await del('posts', id); S.comments = S.comments.filter(c => c.post !== id); S.likes = S.likes.filter(l => l.post !== id); if (!sb && !db) saveLocal(); }, 'Đã xóa bài đăng').then(() => render(true)); el.dataset.sure = 1; el.textContent = 'Bấm lần nữa để xóa'; },
+    postok: () => guard(() => patch('posts', id, { status: 'approved', upd: now() }), 'Đã duyệt bài đăng'),
+    postno: () => guard(() => patch('posts', id, { status: 'rejected', upd: now() }), 'Đã từ chối bài đăng'),
+    'admin-camps': () => { aTab = 'camps'; go('admin'); },
     shareach: () => shareAchievement(id),
     'rp-gps': () => doGps($('#ov .sheet')),
     'rp-pick': () => { R.src = 'map'; toast('Kéo bản đồ để ghim đúng vị trí'); },

@@ -37,6 +37,18 @@ Trên GitHub Pages, bản đồ OpenStreetMap thật, GPS và tìm địa chỉ 
 - **Tác động xanh cá nhân:** kg rác, số chai nhựa, điểm rác đã dọn, báo cáo được xác minh, biểu đồ theo tháng (chỉ tính hoạt động đã xác nhận).
 - **Cảnh báo rác nguy hiểm:** đánh dấu kim tiêm, thủy tinh vỡ, hóa chất, pin, rác y tế; điểm hiện cảnh báo trên bản đồ, tình nguyện viên không nhận được nhiệm vụ (máy chủ chặn), quản trị viên có bộ lọc "Nguy hiểm".
 
+## Cộng đồng xanh
+
+Mở từ Trang chủ hoặc Cá nhân → Cộng đồng xanh.
+
+- **Bảng tin:** đăng hoạt động kèm một ảnh hoặc cặp ảnh trước/sau; thả tim, bình luận. Nhiệm vụ dọn rác đã được xác nhận có nút "Đăng lên Cộng đồng xanh".
+- **Kiểm duyệt:** bài của thành viên chỉ hiện sau khi duyệt ở Quản trị → Bài đăng. Quản trị viên xóa được mọi bài và bình luận; thành viên xóa được bài và bình luận của mình.
+- **Chiến dịch:** xem và đăng ký; quản trị viên tạo chiến dịch mới.
+- **Vinh danh:** cá nhân, tập thể và người thu gom nhiều rác nhất trong tháng, chỉ tính hoạt động đã xác nhận.
+- Đăng bài không cộng điểm. Giới hạn: 10 bài/ngày, 10 bình luận/phút.
+
+Máy chủ: `supabase/migrations/20261223_eco_community.sql` (chạy một lần, chỉ thêm mới, không đổi dữ liệu cũ).
+
 ## Dữ liệu dùng chung (Supabase)
 
 Khi mở bằng link GitHub Pages hoặc Google Sites, app lưu dữ liệu chung trên Supabase (dự án `eco-city`, vùng Singapore):
